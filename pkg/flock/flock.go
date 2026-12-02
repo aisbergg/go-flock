@@ -18,10 +18,10 @@
 // finds a file without a flock adopts it and removes it on unlock. A dead
 // holder therefore does not block the lock.
 //
-// Locking behaviour is not guaranteed to be identical across platforms.
-// Some UNIX-like operating systems transparently upgrade a shared lock to
-// an exclusive lock. On AIX and non-illumos Solaris two shared locks on
-// the same inode through different descriptors cannot coexist.
+// Locking behavior varies across platforms. Some UNIX-like operating
+// systems transparently upgrade a shared lock to an exclusive lock. On
+// AIX and non-illumos Solaris two shared locks on the same inode through
+// different descriptors cannot coexist.
 package flock
 
 import (
@@ -36,12 +36,14 @@ import (
 
 var (
 
-	// ErrLockHeld is returned by TryLock and TryRLock when the lock cannot be
-	// acquired without blocking.
+	// ErrLockHeld indicates that another process holds the lock. TryLock and
+	// TryRLock return this error when the lock is unavailable.
 	ErrLockHeld = errors.New("lock held by another process")
 
+	// ErrEmptyPath indicates that a lock function received an empty path.
 	ErrEmptyPath = errors.New("lockfile path is empty")
 
+	// ErrRLockNotSupported indicates that RLock cannot use WithEphemeral.
 	ErrRLockNotSupported = errors.New("WithEphemeral is not supported with RLock")
 )
 
@@ -69,9 +71,8 @@ func WithEphemeral() Option {
 	return func(c *config) { c.ephemeral = true }
 }
 
-// Stat returns the FileInfo for the lock file. It is a convenience wrapper
-// around os.Stat for callers that want to inspect lock metadata without
-// holding a lock.
+// Stat returns the FileInfo for the lock file. Use it to inspect lock
+// metadata without holding the lock.
 func Stat(path string) (fs.FileInfo, error) {
 	return os.Stat(path)
 }
@@ -285,62 +286,76 @@ func acquireEphemeral(
 		maxAttempts = 2
 	}
 
+	var timer *time.Timer
+	defer func() {
+		if timer != nil {
+			timer.Stop()
+		}
+	}()
+
 	vanished := 0
 	for i := 0; maxAttempts == 0 || i < maxAttempts; i++ {
 		fh, created, err := openEphemeralCreate(path, cfg)
 		if err != nil {
-			if errors.Is(err, os.ErrNotExist) || errors.Is(err, errLockFileVanished) {
-				// The file vanished between the create and the open. Retry.
-				vanished++
-				if vanished > maxVanishedRetries {
-					return nil, err
+			if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, errLockFileVanished) {
+				return nil, err
+			}
+			// The file vanished between the create and the open. Retry.
+			vanished++
+			if vanished > maxVanishedRetries {
+				return nil, err
+			}
+		} else {
+			vanished = 0
+			flockFn := platformFlock
+			if !isBlocking {
+				flockFn = platformFlockTry
+			}
+			if err := flockFn(fh, flockExclusive); err != nil {
+				_ = fh.Close()
+				if errors.Is(err, ErrLockHeld) {
+					return nil, ErrLockHeld
 				}
-				if attempt != tryOnce {
-					if err := sleepForRetry(ctx); err != nil {
-						return nil, err
-					}
+				if created {
+					_ = os.Remove(path)
 				}
+				return nil, err
+			}
+
+			// The gate. The path must still point at the locked file.
+			same, err := sameFileAtPath(path, fh)
+			if err != nil {
+				releaseStale(fh)
+				return nil, err
+			}
+			if same {
+				return ephemeralUnlock(fh, path), nil
+			}
+			releaseStale(fh)
+
+			// The path no longer points at the locked file. Retry.
+			if pathGone(path) {
 				continue
 			}
-			return nil, err
-		}
-		vanished = 0
-
-		flockFn := platformFlock
-		if !isBlocking {
-			flockFn = platformFlockTry
-		}
-		if err := flockFn(fh, flockExclusive); err != nil {
-			_ = fh.Close()
-			if errors.Is(err, ErrLockHeld) {
-				return nil, ErrLockHeld
-			}
-			if created {
-				_ = os.Remove(path)
-			}
-			return nil, err
-		}
-
-		// The gate. The path must still point at the locked file.
-		same, err := sameFileAtPath(path, fh)
-		if err != nil {
-			releaseStale(fh)
-			return nil, err
-		}
-		if same {
-			return ephemeralUnlock(fh, path), nil
-		}
-		releaseStale(fh)
-
-		// The path no longer points at the locked file. Retry.
-		gone := pathGone(path)
-		if !gone {
 			if attempt == tryOnce {
 				return nil, ErrLockHeld
 			}
-			if err := sleepForRetry(ctx); err != nil {
-				return nil, err
-			}
+		}
+		if attempt == tryOnce {
+			continue
+		}
+
+		//nolint:gosec // G404: jitter is for retry timing, not security-sensitive data
+		d := ephemeralRetryDelay + time.Duration(rand.Int63n(int64(ephemeralRetryDelayJitter)))
+		if timer == nil {
+			timer = time.NewTimer(d)
+		} else {
+			timer.Reset(d)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-timer.C:
 		}
 	}
 	return nil, ErrLockHeld
@@ -350,20 +365,6 @@ func acquireEphemeral(
 func pathGone(path string) bool {
 	_, err := os.Stat(path)
 	return err != nil && os.IsNotExist(err)
-}
-
-// sleepForRetry waits for ephemeralRetryDelay + ephemeralRetryDelayJitter. The
-// function returns the context error when ctx fires first.
-func sleepForRetry(ctx context.Context) error {
-	d := ephemeralRetryDelay + time.Duration(rand.Int63n(int64(ephemeralRetryDelayJitter)))
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
 }
 
 // releaseStale releases the flock and closes the descriptor of a stale

@@ -73,24 +73,15 @@ func setlkw(fd uintptr, cmd, lt int) error {
 // The function compares the device and the inode number. It returns false
 // when the path does not exist.
 func sameFileAtPath(path string, fh *os.File) (bool, error) {
-	pathInfo, err := os.Stat(path)
-	if err != nil {
-		if os.IsNotExist(err) {
+	var pathStat, fileStat syscall.Stat_t
+	if err := syscall.Stat(path, &pathStat); err != nil {
+		if errors.Is(err, syscall.ENOENT) {
 			return false, nil
 		}
 		return false, err
 	}
-	fileInfo, err := fh.Stat()
-	if err != nil {
+	if err := syscall.Fstat(int(fh.Fd()), &fileStat); err != nil {
 		return false, err
-	}
-	pathStat, ok := pathInfo.Sys().(*syscall.Stat_t)
-	if !ok {
-		return false, nil
-	}
-	fileStat, ok := fileInfo.Sys().(*syscall.Stat_t)
-	if !ok {
-		return false, nil
 	}
 	return pathStat.Dev == fileStat.Dev && pathStat.Ino == fileStat.Ino, nil
 }

@@ -1,3 +1,4 @@
+// Package main demonstrates ephemeral flock usage with multiple instances.
 package main
 
 import (
@@ -22,6 +23,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	if err := run(instance); err != nil {
+		fmt.Printf("[%d] failed: %v\n", instance, err)
+		os.Exit(1)
+	}
+}
+
+func run(instance int) error {
 	lockPath := "/tmp/flock-playground.lock"
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -31,8 +39,7 @@ func main() {
 
 	unlock, err := flock.LockContext(ctx, lockPath, 100*time.Millisecond, flock.WithEphemeral())
 	if err != nil {
-		fmt.Printf("[%d] failed to acquire lock: %v\n", instance, err)
-		os.Exit(1)
+		return fmt.Errorf("acquire lock: %w", err)
 	}
 
 	fmt.Printf("[%d] GOT THE LOCK!\n", instance)
@@ -40,8 +47,9 @@ func main() {
 	time.Sleep(1 * time.Second)
 
 	if err := unlock(); err != nil {
-		fmt.Printf("[%d] error releasing lock: %v\n", instance, err)
-	} else {
-		fmt.Printf("[%d] released lock\n", instance)
+		return fmt.Errorf("release lock: %w", err)
 	}
+
+	fmt.Printf("[%d] released lock\n", instance)
+	return nil
 }
