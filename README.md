@@ -13,7 +13,8 @@
         <a href="https://pkg.go.dev/github.com/aisbergg/go-flock/pkg/flock"><img src="https://img.shields.io/badge/-reference-grey?logo=go&style=for-the-badge" alt="GoDoc"></a>
         <a href="https://pkg.go.dev/github.com/aisbergg/go-flock"><img src="https://img.shields.io/github/license/aisbergg/go-flock?style=for-the-badge" alt="License"></a>
         <a href="https://codecov.io/gh/aisbergg/go-flock"><img src="https://img.shields.io/codecov/c/github/aisbergg/go-flock?style=for-the-badge" alt="Coverage"></a>
-        <a href="https://codecov.io/gh/aisbergg/go-flock"><img src="https://img.shields.io/github/actions/workflow/status/aisbergg/go-flock/test.yml?label=Tests&style=for-the-badge" alt="Coverage"></a>
+        <a href="https://github.com/aisbergg/flock/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/aisbergg/flock/test.yml?label=Tests&style=for-the-badge" alt="Tests"></a>
+        <a href="https://github.com/aisbergg/flock/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/aisbergg/flock/codeql.yml?label=CodeQL&style=for-the-badge" alt="CodeQL"></a>
     </p>
     <p>
         <a href="https://github.com/aisbergg/go-flock/issues/new?labels=bug&template=bug_report.yml"><img src="https://img.shields.io/badge/Report%20Bug-C2301B?style=for-the-badge" alt="Report Bug"></a>

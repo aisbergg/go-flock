@@ -17,8 +17,8 @@ indent_style = tab
 [*.md]
 trim_trailing_whitespace = false
 
-[{*.yaml,*.yml,*.json,*.toml,*.js,*.css,*.html}]
+[{*.yaml,*.yml,*.json,*.jsonc,*.toml,*.js,*.css,*.html}]
 indent_size = 2
 
-[{*.yaml.jinja,*.yml.jinja,*.json.jinja,*.toml.jinja,*.js.jinja,*.css.jinja,*.html.jinja}]
+[{*.yaml.jinja,*.yml.jinja,*.json.jinja,*.jsonc.jinja,*.toml.jinja,*.js.jinja,*.css.jinja,*.html.jinja}]
 indent_size = 2
