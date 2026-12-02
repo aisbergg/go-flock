@@ -11,7 +11,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"time"
 )
 
 // checkEqual returns a failure message if got and want are not deeply equal. It
@@ -19,7 +18,7 @@ import (
 // compares maps without regard to key order. It compares slices with regard to
 // element order.
 func checkEqual(got, want any) string {
-	if equal(got, want) {
+	if deepEqual(got, want) {
 		return ""
 	}
 	return fmt.Sprintf("got:  %v\nwant: %v", got, want)
@@ -27,7 +26,7 @@ func checkEqual(got, want any) string {
 
 // checkNotEqual returns a failure message if got and want are deeply equal.
 func checkNotEqual(got, want any) string {
-	if equal(got, want) {
+	if deepEqual(got, want) {
 		return fmt.Sprintf("got equal to want: %v", got)
 	}
 	return ""
@@ -43,7 +42,7 @@ func checkEqualUnordered[T any](got, want []T) string {
 	for _, g := range got {
 		found := false
 		for i, w := range want {
-			if !matched[i] && equal(g, w) {
+			if !matched[i] && deepEqual(g, w) {
 				matched[i] = true
 				found = true
 				break
@@ -183,8 +182,8 @@ func recoverPanic(f func()) (panicked bool, value any) {
 	return false, nil
 }
 
-// equal reports deep equality of two values, comparing byte slices by content.
-func equal(expected, actual any) bool { //nolint:revive
+// deepEqual reports deep equality of two values, comparing byte slices by content.
+func deepEqual(expected, actual any) bool {
 	if expected == nil || actual == nil {
 		return expected == actual
 	}
@@ -398,7 +397,7 @@ func checkJSONEq(expected, actual string) string {
 	if err := json.Unmarshal([]byte(actual), &actObj); err != nil {
 		return fmt.Sprintf("failed to unmarshal actual JSON: %v", err)
 	}
-	if !equal(expObj, actObj) {
+	if !deepEqual(expObj, actObj) {
 		return fmt.Sprintf("got:  %s\nwant: %s", actual, expected)
 	}
 	return ""
@@ -436,58 +435,4 @@ func checkNotPanics(f func()) string {
 		ch <- ""
 	}()
 	return <-ch
-}
-
-// checkWithinDuration returns a failure message if the actual time is not within delta of expected.
-func checkWithinDuration(expected, actual time.Time, delta time.Duration) string {
-	diff := expected.Sub(actual)
-	if diff < 0 {
-		diff = -diff
-	}
-	if diff <= delta {
-		return ""
-	}
-	return fmt.Sprintf("expected %v to be within %v of %v", actual, delta, expected)
-}
-
-// checkEventually returns a failure message if condition is not met within wait.
-func checkEventually(condition func() bool, wait, tick time.Duration) string {
-	ticker := time.NewTicker(tick)
-	defer ticker.Stop()
-
-	timeout := time.After(wait)
-
-	for {
-		if condition() {
-			return ""
-		}
-		select {
-		case <-ticker.C:
-		case <-timeout:
-			return "condition was not met within timeout"
-		}
-	}
-}
-
-// checkGreater returns a failure message if got is less than or equal to want.
-func checkGreater(got, want any) string {
-	gv := reflect.ValueOf(got)
-	wv := reflect.ValueOf(want)
-	switch gv.Kind() { //nolint:exhaustive
-	case reflect.String:
-		if gv.String() > wv.String() {
-			return ""
-		}
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		if gv.Int() > wv.Int() {
-			return ""
-		}
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		if gv.Uint() > wv.Uint() {
-			return ""
-		}
-	default:
-		return fmt.Sprintf("unsupported type for Greater: %T", got)
-	}
-	return fmt.Sprintf("expected %v > %v", got, want)
 }

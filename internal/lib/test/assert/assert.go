@@ -8,13 +8,12 @@ package assert
 
 import (
 	"testing"
-	"time"
 )
 
 // Equal asserts that got and want are deeply equal. It compares byte slices by
 // content. Nil and empty slices are not equal. It compares maps without regard
 // to key order. It compares slices with regard to element order.
-func Equal(t testing.TB, got, want any, msg ...string) bool { //nolint:revive
+func Equal(t testing.TB, got, want any, msg ...string) bool {
 	t.Helper()
 	return report(t, checkEqual(got, want), msg...)
 }
@@ -105,7 +104,7 @@ func Contains[T comparable](t testing.TB, s []T, elem T, msg ...string) bool {
 }
 
 // NotContains asserts that slice s does not contain element elem. Use this to
-// check if a value is absent from a slice. For string substring checks, use
+// check that a value is absent from a slice. For string substring checks, use
 // NotContainsString.
 func NotContains[T comparable](t testing.TB, s []T, elem T, msg ...string) bool {
 	t.Helper()
@@ -209,28 +208,8 @@ func IsType(t testing.TB, expectedType, object any, msg ...string) bool {
 	return report(t, checkIsType(expectedType, object), msg...)
 }
 
-// WithinDuration asserts that actual time is within delta of expected time.
-func WithinDuration(t testing.TB, expected, actual time.Time, delta time.Duration, msg ...string) bool {
-	t.Helper()
-	return report(t, checkWithinDuration(expected, actual, delta), msg...)
-}
-
-// Eventually asserts that condition returns true within the wait duration,
-// checking every tick interval.
-func Eventually(t testing.TB, condition func() bool, wait, tick time.Duration, msg ...string) bool {
-	t.Helper()
-	return report(t, checkEventually(condition, wait, tick), msg...)
-}
-
-// Greater asserts that got is greater than want. It supports all numeric types
-// and strings.
-func Greater(t testing.TB, got, want any, msg ...string) bool {
-	t.Helper()
-	return report(t, checkGreater(got, want), msg...)
-}
-
 // report logs the failure message via t.Errorf. An empty defaultMsg means the
-// check passed. It returns true when the check passes.
+// check passed. report returns whether it did.
 func report(t testing.TB, defaultMsg string, msg ...string) bool {
 	t.Helper()
 	if defaultMsg == "" {

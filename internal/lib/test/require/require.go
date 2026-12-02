@@ -8,7 +8,6 @@ package require
 
 import (
 	"testing"
-	"time"
 
 	"github.com/aisbergg/go-flock/internal/lib/test/assert"
 )
@@ -44,7 +43,7 @@ func EqualUnordered[T any](t testing.TB, got, want []T, msg ...string) {
 }
 
 // Error asserts that err is not nil. It stops test execution on failure. Use
-// this when the test expects an error and subsequent code cannot proceed.
+// this when an error is expected and subsequent code cannot proceed without it.
 func Error(t testing.TB, err error, msg ...string) {
 	t.Helper()
 	if !assert.Error(t, err, msg...) {
@@ -215,8 +214,8 @@ func Zero[T any](t testing.TB, obj T, msg ...string) {
 }
 
 // NotZero asserts that obj does not equal the zero value for its type. It stops
-// test execution on failure. Use this when code sets a value different from
-// the default state.
+// test execution on failure. Use this to verify a value has been set or changed
+// from default state.
 func NotZero[T any](t testing.TB, obj T, msg ...string) {
 	t.Helper()
 	if !assert.NotZero(t, obj, msg...) {
@@ -300,36 +299,6 @@ func Implements(t testing.TB, iface, object any, msg ...string) {
 func IsType(t testing.TB, expectedType, object any, msg ...string) {
 	t.Helper()
 	if !assert.IsType(t, expectedType, object, msg...) {
-		t.FailNow()
-	}
-}
-
-// WithinDuration asserts that actual time is within delta of expected time. It
-// stops test execution on failure. Use this to verify timestamps are recent or
-// fall within an expected window.
-func WithinDuration(t testing.TB, expected, actual time.Time, delta time.Duration, msg ...string) {
-	t.Helper()
-	if !assert.WithinDuration(t, expected, actual, delta, msg...) {
-		t.FailNow()
-	}
-}
-
-// Eventually asserts that condition returns true within the wait duration. It
-// checks every tick interval and stops test execution on failure. Use this to
-// wait for async operations without busy-waiting in your test code.
-func Eventually(t testing.TB, condition func() bool, wait, tick time.Duration, msg ...string) {
-	t.Helper()
-	if !assert.Eventually(t, condition, wait, tick, msg...) {
-		t.FailNow()
-	}
-}
-
-// Greater asserts that got is greater than want. It supports all numeric types
-// and strings. It stops test execution on failure. Use this when a value must
-// exceed a threshold.
-func Greater(t testing.TB, got, want any, msg ...string) {
-	t.Helper()
-	if !assert.Greater(t, got, want, msg...) {
 		t.FailNow()
 	}
 }
